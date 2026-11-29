@@ -365,6 +365,7 @@ function insView(v){v.appendChild(hdr("AI Football Insight","Penjelasan statisti
   const bx=el("div","lst");L.forEach(m=>{const b=el("button","row"),t=el("div","tx");t.append(el("b",0,m.h+" vs "+m.a),el("small",0,tm(m)+" WIB. "+m.ins[m.ins.length>3?2:0].slice(0,110)+"..."));b.append(t,el("span","pill",pc(m.mx)+"%"));b.onclick=()=>openM(m);bx.appendChild(b)});v.appendChild(bx)}
 
 const PAY={price:20000,days:365,threads:"formhevn",trialMs:864e5};
+const APP_VER="2026.11.29-c",REDIR=location.origin+location.pathname;
 const rupiah=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
 let MODE="paid",TEND=null;
 const trialEnd=p=>p&&p.trial_started_at?new Date(new Date(p.trial_started_at).getTime()+PAY.trialMs):null;
@@ -379,6 +380,7 @@ function moreView(v){v.appendChild(hdr("Akun",ME?(ME.nama||ME.email):""));
   if(MODE==="trial"&&TEND){c.appendChild(el("small",0,"Percobaan gratis"));c.appendChild(el("b",0,"Sisa "+hrs(TEND-new Date())));c.appendChild(el("div","nt","Setelah itu akses setahun "+rupiah(PAY.price)+"."))}
   else{c.appendChild(el("small",0,ME&&ME.role==="admin"?"Admin":"Pelanggan"));c.appendChild(el("b",0,ME&&ME.expires_at?"Akses sampai "+fmtD(ME.expires_at):"Akses tanpa batas waktu"));
     if(ME&&ME.approved_at)c.appendChild(el("div","nt","Sudah aktif "+daysAcc(ME)+" hari sejak "+fmtD(ME.approved_at)+(ME.expires_at?", sisa "+Math.max(0,Math.ceil((new Date(ME.expires_at)-new Date())/864e5))+" hari":"")+"."))}
+  c.appendChild(el("div","nt","Versi aplikasi "+APP_VER));
   v.appendChild(c);
   const bx=el("div","lst"),item=(t,sub,fn,badge)=>{const b=el("button","row"),x=el("div","tx");x.append(el("b",0,t),el("small",0,sub));b.append(x);if(badge)b.appendChild(el("span","pill p-Hindari",String(badge)));b.onclick=fn;bx.appendChild(b)};
   if(MODE==="trial")item("Beli akses 1 tahun",rupiah(PAY.price)+" untuk "+PAY.days+" hari",()=>payScreen(true));
@@ -403,6 +405,7 @@ async function act(box,p,kind,days,paid){const now=new Date();let u={};
     u={status:"approved",expires_at:new Date(base.getTime()+days*864e5).toISOString(),blocked_at:null};
     if(p.status!=="approved"||!p.approved_at||eff(p)==="expired")u.approved_at=now.toISOString();
     if(paid){u.paid_at=now.toISOString();u.paid_total=(p.paid_total||0)+PAY.price}}
+  else if(kind==="trial")u={status:"pending",trial_started_at:now.toISOString(),blocked_at:null,expires_at:null};
   else u={status:"blocked",blocked_at:now.toISOString()};
   const {error}=await SB.from("profiles").update(u).eq("id",p.id);
   if(error){toast("Gagal: "+error.message);return}toast("Tersimpan");loadAdm(box)}
@@ -432,7 +435,14 @@ function drawAdm(box){box.replaceChildren();
         add(yr,()=>act(box,p,"ok",PAY.days,true),true);
         add(e==="active"?"+30 hari":"Aktifkan 30 hari (gratis)",()=>act(box,p,"ok",30,false));
         if(e!=="blocked")add("Blokir",()=>act(box,p,"block"));
-        c.appendChild(bt)}
+        c.appendChild(bt);
+        const dt=el("details"),sm=el("summary",0,"Atur status manual");sm.style.minHeight="34px";dt.appendChild(sm);
+        const rw2=el("div");rw2.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px";
+        const sel=el("select","fi");sel.style.cssText="flex:1;min-width:160px;margin:0";[["paid","Aktif (lunas)"],["free","Aktif (gratis)"],["trial","Percobaan 1 hari baru"],["block","Diblokir"]].forEach(([v,t])=>{const o=el("option",0,t);o.value=v;sel.appendChild(o)});
+        const dn=el("input","fi");dn.type="number";dn.min="1";dn.value=String(PAY.days);dn.style.cssText="width:90px;margin:0";dn.setAttribute("aria-label","Jumlah hari");
+        const go=el("button","sbtn p","Terapkan");go.onclick=()=>{const v=sel.value,n=Math.max(1,parseInt(dn.value)||PAY.days);
+          if(v==="paid")act(box,p,"ok",n,true);else if(v==="free")act(box,p,"ok",n,false);else if(v==="trial")act(box,p,"trial");else act(box,p,"block")};
+        rw2.append(sel,dn,go);dt.append(rw2,el("div","nt","Jumlah hari dipakai untuk Aktif (lunas atau gratis)."));c.appendChild(dt)}
       lst.appendChild(c)})}
   list()}
 
@@ -454,9 +464,22 @@ function payScreen(soft){const p=ME||{},c=authBox(),exp=p.status==="approved";
   const re=el("button","btn","Periksa lagi");re.onclick=gate;c.appendChild(re);
   if(soft){const x=el("button","lnk","Nanti saja");x.onclick=()=>{$("#auth").hidden=true};c.appendChild(x)}
   const o=el("button","lnk","Keluar");o.onclick=async()=>{if(SB)await SB.auth.signOut();showAuth("login")};c.appendChild(o)}
-function showAuth(mode,msg){const c=authBox(),reg=mode==="reg";c.append(logoImg(),el("h2","at",reg?"Buat akun":"Masuk"));
+let RESEND_AT=0;
+function confirmScreen(email,note){const c=authBox();
+  c.append(logoImg(),el("h2","at","Konfirmasi email Anda"));
+  if(note)c.appendChild(el("div","am",note));
+  c.appendChild(el("p","ap","Kami mengirim tautan konfirmasi ke "+email+"."));
+  const st=el("div","msgbox");["1. Buka email Anda (cek juga folder Spam).","2. Klik tombol konfirmasi di email dari Match Intelligence.","3. Kembali ke sini dan masuk. Percobaan gratis 1 hari langsung dimulai, tanpa menunggu admin."].forEach(x=>st.appendChild(el("div",0,x)));c.appendChild(st);
+  const ok=el("button","btn","Saya sudah konfirmasi, masuk");ok.onclick=()=>showAuth("login","",email);c.appendChild(ok);
+  const rs=el("button","btn lt","Kirim ulang email"),tick=()=>{const w=Math.ceil((RESEND_AT-Date.now())/1000);if(w>0){rs.disabled=true;rs.textContent="Kirim ulang email ("+w+" dtk)";setTimeout(tick,1000)}else{rs.disabled=false;rs.textContent="Kirim ulang email"}};
+  rs.onclick=async()=>{if(Date.now()<RESEND_AT)return;RESEND_AT=Date.now()+60000;tick();
+    const {error}=await SB.auth.resend({type:"signup",email,options:{emailRedirectTo:REDIR}});toast(error?"Gagal mengirim: "+error.message:"Email dikirim ulang")};
+  c.appendChild(rs);tick();
+  const o=el("button","lnk","Daftar dengan email lain");o.onclick=()=>showAuth("reg");c.appendChild(o)}
+const authErr=m=>/rate limit/i.test(m)?"Terlalu banyak permintaan email. Coba lagi beberapa menit lagi.":/not authorized/i.test(m)?"Pengiriman email belum diatur oleh admin (SMTP).":m;
+function showAuth(mode,msg,prefill){const c=authBox(),reg=mode==="reg";c.append(logoImg(),el("h2","at",reg?"Buat akun":"Masuk"));
   const nama=el("input","fi");nama.placeholder="Nama lengkap";nama.autocomplete="name";
-  const em=el("input","fi");em.type="email";em.placeholder="Email";em.autocomplete="email";
+  const em=el("input","fi");em.type="email";em.placeholder="Email";em.autocomplete="email";if(prefill)em.value=prefill;
   const pw=el("input","fi");pw.type="password";pw.placeholder=reg?"Kata sandi (minimal 8 karakter)":"Kata sandi";pw.autocomplete=reg?"new-password":"current-password";
   const ms=el("div","am"+(msg?"":" off"),msg||""),go=el("button","btn",reg?"Daftar":"Masuk"),sw=el("button","lnk",reg?"Sudah punya akun? Masuk":"Belum punya akun? Daftar");
   if(reg)c.appendChild(nama);c.append(em,pw,ms,go,sw);
@@ -464,9 +487,11 @@ function showAuth(mode,msg){const c=authBox(),reg=mode==="reg";c.append(logoImg(
   const say=t=>{ms.textContent=t;ms.classList.remove("off")};
   go.onclick=async()=>{go.disabled=true;try{
     if(reg){if(!em.value.trim())return say("Isi email Anda.");if(pw.value.length<8)return say("Kata sandi minimal 8 karakter.");
-      const {data,error}=await SB.auth.signUp({email:em.value.trim(),password:pw.value,options:{data:{nama:nama.value.trim()}}});
-      if(error)return say(error.message);if(!data.session)return showAuth("login","Akun dibuat. Cek email untuk konfirmasi, lalu masuk.")}
-    else{const {error}=await SB.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(error)return say("Email atau kata sandi salah.")}
+      const {data,error}=await SB.auth.signUp({email:em.value.trim(),password:pw.value,options:{data:{nama:nama.value.trim()},emailRedirectTo:REDIR}});
+      if(error)return say(authErr(error.message));
+      if(data.user&&data.user.identities&&data.user.identities.length===0)return showAuth("login","Email ini sudah terdaftar. Silakan masuk.",em.value.trim());
+      if(!data.session)return confirmScreen(em.value.trim())}
+    else{const {error}=await SB.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(error){if(/not confirmed/i.test(error.message))return confirmScreen(em.value.trim(),"Email Anda belum dikonfirmasi. Klik tautan di email, atau kirim ulang di bawah.");return say("Email atau kata sandi salah.")}}
     gate()}catch(e){say("Terjadi kesalahan: "+e.message)}finally{go.disabled=false}};
   sw.onclick=()=>showAuth(reg?"login":"reg")}
 async function gate(){const {data:{session}}=await SB.auth.getSession();if(!session)return showAuth("login");
@@ -476,7 +501,7 @@ async function gate(){const {data:{session}}=await SB.auth.getSession();if(!sess
   if(p.status==="blocked")return statusScreen("Akses dinonaktifkan","Hubungi admin untuk informasi lebih lanjut.",false);
   if(p.status==="approved"&&(!p.expires_at||new Date(p.expires_at)>now)){MODE="paid";TEND=null;return loadData()}
   if(p.status==="pending"&&!p.trial_started_at){const r=await SB.rpc("start_trial");
-    if(r.error)return statusScreen("Gagal memulai percobaan",r.error.message,true);if(r.data)p.trial_started_at=r.data}
+    if(r.error)return statusScreen("Database belum diperbarui","Admin: jalankan migrasi-lengkap.sql di Supabase SQL Editor, lalu tekan Periksa lagi. Detail: "+r.error.message,true);if(r.data)p.trial_started_at=r.data}
   const te=trialEnd(p);
   if(te&&te>now){MODE="trial";TEND=te;return loadData()}
   MODE="none";payScreen(false)}
