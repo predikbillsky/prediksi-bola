@@ -188,7 +188,7 @@ a.btn{text-decoration:none;display:flex}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-let D=[],ACC={n:0},UPD="",COMP={},CORD=[],ME=null,PEND=0,SB=null;
+let D=[],ACC={n:0},UPD="",COMP={},CORD=[],ME=null,PEND=0,SB=null,FULL=true;
 const SB_URL="https://ippyojhrurulnrylpdco.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlwcHlvamhydXJ1bG5yeWxwZGNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTQyMTMsImV4cCI6MjExMTI5MDIxM30.i3_h_oIbiJlFGCiVxuAOPEPfjqwsxrAaUpMvSpm0Png",LOGO_SRC=document.querySelector("#spl img").src;
 let cc=null,ct="TOTAL",icc=null,adf="trialend",adq="";
 const $=s=>document.querySelector(s);
@@ -279,6 +279,7 @@ function view(){const v=$("#view");v.replaceChildren();
     v.appendChild(hdr("Favorit","Laga yang Anda simpan"));
     const L=D.filter(m=>favs.has(m.key)).sort((a,b)=>a.d-b.d);
     if(L.length)v.appendChild(days(L));else v.appendChild(empty("Belum ada favorit. Ketuk ikon hati pada laga yang ingin Anda pantau.","Cari laga",()=>{tab="home";render()}));
+  }else if(!FULL&&(tab==="comp"||tab==="ins"||tab==="acc")){lockedView(v,tab)
   }else if(tab==="comp"){compView(v)
   }else if(tab==="ins"){insView(v)
   }else if(tab==="more"){moreView(v)
@@ -365,19 +366,19 @@ function insView(v){v.appendChild(hdr("AI Football Insight","Penjelasan statisti
   const bx=el("div","lst");L.forEach(m=>{const b=el("button","row"),t=el("div","tx");t.append(el("b",0,m.h+" vs "+m.a),el("small",0,tm(m)+" WIB. "+m.ins[m.ins.length>3?2:0].slice(0,110)+"..."));b.append(t,el("span","pill",pc(m.mx)+"%"));b.onclick=()=>openM(m);bx.appendChild(b)});v.appendChild(bx)}
 
 const PAY={price:20000,days:365,threads:"formhevn",trialMs:864e5};
-const APP_VER="2026.11.29-d",REDIR=location.origin+location.pathname;
+const APP_VER="2026.11.29-e",REDIR=location.origin+location.pathname;
 const rupiah=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
 let MODE="paid",TEND=null;
 const trialEnd=p=>p&&p.trial_started_at?new Date(new Date(p.trial_started_at).getTime()+PAY.trialMs):null;
 const hrs=ms=>{const m=Math.max(0,Math.floor(ms/6e4));return Math.floor(m/60)+" jam "+(m%60)+" menit"};
 function trialBar(){const b=$("#tbar");if(MODE!=="trial"||!TEND){b.hidden=true;return}
   const left=TEND-new Date();if(left<=0){payScreen(false);return}
-  b.hidden=false;b.replaceChildren();const x=el("button","tb2","Beli akses");x.onclick=()=>payScreen(true);b.append(el("span",0,"Percobaan gratis: sisa "+hrs(left)),x)}
+  b.hidden=false;b.replaceChildren();const x=el("button","tb2","Beli akses");x.onclick=()=>payScreen(true);b.append(el("span",0,"Percobaan gratis (fitur dasar): sisa "+hrs(left)),x)}
 setInterval(trialBar,30000);
 
 function moreView(v){v.appendChild(hdr("Akun",ME?(ME.nama||ME.email):""));
   const c=el("div","rc");c.style.marginTop="14px";
-  if(MODE==="trial"&&TEND){c.appendChild(el("small",0,"Percobaan gratis"));c.appendChild(el("b",0,"Sisa "+hrs(TEND-new Date())));c.appendChild(el("div","nt","Setelah itu akses setahun "+rupiah(PAY.price)+"."))}
+  if(MODE==="trial"&&TEND){c.appendChild(el("small",0,"Percobaan gratis"));c.appendChild(el("b",0,"Sisa "+hrs(TEND-new Date())));c.appendChild(el("div","nt","Percobaan mencakup jadwal dan peluang menang/seri/kalah. Fitur lengkap dengan akses setahun "+rupiah(PAY.price)+"."))}
   else{c.appendChild(el("small",0,ME&&ME.role==="admin"?"Admin":"Pelanggan"));c.appendChild(el("b",0,ME&&ME.expires_at?"Akses sampai "+fmtD(ME.expires_at):"Akses tanpa batas waktu"));
     if(ME&&ME.approved_at)c.appendChild(el("div","nt","Sudah aktif "+daysAcc(ME)+" hari sejak "+fmtD(ME.approved_at)+(ME.expires_at?", sisa "+Math.max(0,Math.ceil((new Date(ME.expires_at)-new Date())/864e5))+" hari":"")+"."))}
   c.appendChild(el("div","nt","Versi aplikasi "+APP_VER));
@@ -508,9 +509,9 @@ async function gate(){const {data:{session}}=await SB.auth.getSession();if(!sess
 async function loadData(){const {data,error}=await SB.from("snapshots").select("key,data");
   if(error)return statusScreen("Gagal memuat data",error.message,true);
   const M=Object.fromEntries((data||[]).map(r=>[r.key,r.data]));
-  if(!M.matches){if(MODE==="trial")return payScreen(false);return statusScreen("Data belum tersedia","Pembaruan data belum pernah berjalan. Coba lagi nanti.",true)}
-  D=M.matches.d||[];ACC=M.matches.acc||{n:0};UPD=M.matches.upd||"";
-  COMP=M.competitions||{};CORD=COMP._order||Object.keys(COMP).filter(k=>k[0]!=="_");
+  if(M.matches&&M.competitions){FULL=true;D=M.matches.d||[];ACC=M.matches.acc||{n:0};UPD=M.matches.upd||"";COMP=M.competitions;CORD=COMP._order||Object.keys(COMP).filter(k=>k[0]!=="_")}
+  else if(M.basic){FULL=false;D=M.basic.d||[];ACC={n:0};UPD=M.basic.upd||"";COMP={};CORD=[]}
+  else{if(MODE==="trial")return payScreen(false);return statusScreen("Data belum tersedia","Pembaruan data belum pernah berjalan. Coba lagi nanti.",true)}
   prep();
   if(ME.role==="admin"){try{const r=await SB.from("profiles").select("id",{count:"exact",head:true}).eq("status","pending");PEND=r.count||0}catch(e){}}
   $("#auth").hidden=true;tab="home";render();trialBar()}
@@ -534,6 +535,7 @@ function detail(){const o=$("#ov");if(!det){o.hidden=true;o.replaceChildren();re
   const bg=el("div","big",pc(m.mx)+"%");bg.appendChild(el("small",0,nm(m,m.best)));
   const gl=el("div","gl"),l=el("div");l.append(el("b",0,m.h+" vs "+m.a),el("span",0,m.lg+", "+(tagDay(m)||dl(m))+", "+tm(m)+" WIB"));
   gl.append(l,el("span","pill p-"+m.label,LB(m.label)));h.append(bk,hh,shb,bg,gl);w.appendChild(h);
+  if(!FULL){limitedDetail(w,m);o.appendChild(w);o.scrollTop=0;return}
   const tb=el("div","tabs");tb.setAttribute("role","tablist");
   [["r","Ringkasan"],["p","Analisis"],["d","Detail"]].forEach(([k,t])=>{const b=el("button",0,t);b.setAttribute("role","tab");b.setAttribute("aria-selected",dtab===k);b.onclick=()=>{dtab=k;detail()};tb.appendChild(b)});w.appendChild(tb);
   if(dtab==="p"){pasar(w,m)}
@@ -593,6 +595,20 @@ function pasar(w,m){
     bars("Korner "+m.h,"Peluang tim ini mendapat korner sebanyak atau lebih dari jumlah tersebut.",c.th.map(([ln,p])=>[Math.ceil(ln)+" korner+",p]));
     bars("Korner "+m.a,"Peluang tim ini mendapat korner sebanyak atau lebih dari jumlah tersebut.",c.ta.map(([ln,p])=>[Math.ceil(ln)+" korner+",p]))}
   w.appendChild(el("p","txt","Analisis statistik dari model gol. Bukan saran, ajakan, atau jaminan untuk bertaruh."))}
+function lockedView(v,k){const T={comp:["Kompetisi","Klasemen dan statistik tim"],ins:["AI Football Insight","Penjelasan statistik dan pola permainan"],acc:["Akurasi","Uji mundur model"]}[k];
+  v.appendChild(hdr(T[0],T[1]));const c=el("div","pay");c.style.margin="18px";
+  c.appendChild(el("b",0,"Fitur khusus pelanggan"));
+  c.appendChild(el("p","ap","Akun percobaan hanya mencakup jadwal dan peluang menang/seri/kalah. "+T[0]+" terbuka untuk pelanggan ("+rupiah(PAY.price)+" / "+PAY.days+" hari)."));
+  const u=el("ul");["Klasemen dan statistik tim","Analisis selisih gol, total gol, dan korner","AI Football Insight","Akurasi model"].forEach(x=>u.appendChild(el("li",0,x)));c.appendChild(u);
+  const b=el("button","btn","Buka semua fitur");b.style.marginTop="12px";b.onclick=()=>payScreen(true);c.appendChild(b);v.appendChild(c)}
+function limitedDetail(w,m){const g3=el("div","oc3");g3.style.marginTop="18px";
+  [["h",m.h],["d","Seri"],["a",m.a]].forEach(([k,lb])=>{const b=el("div","oc"+(m.best===k?" pr":""));b.append(el("span",0,lb),el("b",0,pc(pr(m,k))+"%"));b.setAttribute("aria-label",nm(m,k)+" "+pc(pr(m,k))+" persen");g3.appendChild(b)});
+  w.appendChild(g3);
+  const c=el("div","pay");c.style.margin="0 18px 14px";c.appendChild(el("b",0,"Analisis lengkap khusus pelanggan"));
+  c.appendChild(el("p","ap","Akun percobaan mencakup jadwal dan peluang menang/seri/kalah. Yang terkunci untuk laga ini:"));
+  const u=el("ul");["Skor paling mungkin dan perkiraan gol","Analisis selisih gol, total gol, dan korner","AI Football Insight dan pola kedua tim","Statistik tim dan klasemen kompetisi"].forEach(x=>u.appendChild(el("li",0,x)));c.appendChild(u);
+  const b=el("button","btn","Buka semua fitur ("+rupiah(PAY.price)+" / "+PAY.days+" hari)");b.style.marginTop="12px";b.onclick=()=>payScreen(true);c.appendChild(b);w.appendChild(c);
+  const ct=el("div","cta"),cb=el("button","btn lt","Bagikan");cb.onclick=()=>share(m);ct.appendChild(cb);w.appendChild(ct)}
 function openM(m){det=m;dtab="r";detail()}
 function sheet(){const s=$("#shh");s.replaceChildren();const b=el("div","sh"),p=el("div","shp");
   p.appendChild(el("h3",0,"Filter"));const r=el("div","rw");
