@@ -6,6 +6,21 @@ LEAGUES = {"PL": "Premier League", "PD": "La Liga", "SA": "Serie A",
            "BL1": "Bundesliga", "FL1": "Ligue 1", "CL": "Liga Champions",
            "ELC": "Championship", "DED": "Eredivisie", "PPL": "Primeira Liga",
            "BSA": "Brasileirão"}
+
+
+def _extra_leagues():
+    """Liga tambahan tanpa mengubah kode: variabel EXTRA_LEAGUES berformat KODE:Nama,KODE:Nama (contoh BL2:2. Bundesliga)."""
+    out = {}
+    for part in os.environ.get("EXTRA_LEAGUES", "").split(","):
+        if ":" in part:
+            c, n = (x.strip() for x in part.split(":", 1))
+            if c and n:
+                out[c] = n
+    return out
+
+
+LEAGUES.update(_extra_leagues())
+SLEEP = float(os.environ.get("FD_SLEEP") or 6.5)   # jeda antar permintaan; paket berbayar boleh lebih kecil
 HIST = "history.json"
 HOME_ADV = 60      # keunggulan kandang (poin Elo)
 ELO_W = 0.4        # bobot Elo saat digabung dengan model gol
@@ -17,7 +32,7 @@ def get(path):
     """Ambil data API dengan jeda agar tidak melewati batas 10 permintaan/menit."""
     global _last
     for attempt in range(2):
-        wait = 6.5 - (time.time() - _last)
+        wait = SLEEP - (time.time() - _last)
         if wait > 0:
             time.sleep(wait)
         r = requests.get(BASE + path, headers={"X-Auth-Token": KEY}, timeout=30)
@@ -583,7 +598,10 @@ def main():
     data.sort(key=lambda x: x["t"])
     upd = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%d %b %Y %H:%M WIB")
     comps["_order"] = [n for n in LEAGUES.values() if n in comps]
-    snaps = {"matches": {"d": data, "acc": accuracy(bt), "upd": upd}, "competitions": comps}
+    # Data dasar (gratis): hanya jadwal dan peluang menang/seri/kalah. Sengaja TIDAK memuat analisis lainnya.
+    basic = [{k: m[k] for k in ("id", "lg", "t", "h", "a", "ph", "pd", "pa", "label")} for m in data]
+    snaps = {"basic": {"d": basic, "upd": upd},
+             "matches": {"d": data, "acc": accuracy(bt), "upd": upd}, "competitions": comps}
     if sb_ready():
         check_keys()
         for k, v in snaps.items():
