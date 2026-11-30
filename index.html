@@ -365,7 +365,7 @@ function insView(v){v.appendChild(hdr("AI Football Insight","Penjelasan statisti
   const bx=el("div","lst");L.forEach(m=>{const b=el("button","row"),t=el("div","tx");t.append(el("b",0,m.h+" vs "+m.a),el("small",0,tm(m)+" WIB. "+m.ins[m.ins.length>3?2:0].slice(0,110)+"..."));b.append(t,el("span","pill",pc(m.mx)+"%"));b.onclick=()=>openM(m);bx.appendChild(b)});v.appendChild(bx)}
 
 const PAY={price:20000,days:365,threads:"formhevn",trialMs:864e5};
-const APP_VER="2026.11.29-c",REDIR=location.origin+location.pathname;
+const APP_VER="2026.11.29-d",REDIR=location.origin+location.pathname;
 const rupiah=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
 let MODE="paid",TEND=null;
 const trialEnd=p=>p&&p.trial_started_at?new Date(new Date(p.trial_started_at).getTime()+PAY.trialMs):null;
@@ -476,14 +476,14 @@ function confirmScreen(email,note){const c=authBox();
     const {error}=await SB.auth.resend({type:"signup",email,options:{emailRedirectTo:REDIR}});toast(error?"Gagal mengirim: "+error.message:"Email dikirim ulang")};
   c.appendChild(rs);tick();
   const o=el("button","lnk","Daftar dengan email lain");o.onclick=()=>showAuth("reg");c.appendChild(o)}
-const authErr=m=>/rate limit/i.test(m)?"Terlalu banyak permintaan email. Coba lagi beberapa menit lagi.":/not authorized/i.test(m)?"Pengiriman email belum diatur oleh admin (SMTP).":m;
+const authErr=m=>/signups? (are |is )?(not allowed|disabled)/i.test(m)?"Pendaftaran sedang dinonaktifkan di Supabase. Admin: aktifkan Email provider dan Allow new users to sign up.":/rate limit/i.test(m)?"Terlalu banyak permintaan email. Coba lagi beberapa menit lagi.":/not authorized/i.test(m)?"Pengiriman email belum diatur oleh admin (SMTP).":m;
 function showAuth(mode,msg,prefill){const c=authBox(),reg=mode==="reg";c.append(logoImg(),el("h2","at",reg?"Buat akun":"Masuk"));
   const nama=el("input","fi");nama.placeholder="Nama lengkap";nama.autocomplete="name";
   const em=el("input","fi");em.type="email";em.placeholder="Email";em.autocomplete="email";if(prefill)em.value=prefill;
   const pw=el("input","fi");pw.type="password";pw.placeholder=reg?"Kata sandi (minimal 8 karakter)":"Kata sandi";pw.autocomplete=reg?"new-password":"current-password";
   const ms=el("div","am"+(msg?"":" off"),msg||""),go=el("button","btn",reg?"Daftar":"Masuk"),sw=el("button","lnk",reg?"Sudah punya akun? Masuk":"Belum punya akun? Daftar");
   if(reg)c.appendChild(nama);c.append(em,pw,ms,go,sw);
-  if(reg)c.appendChild(el("p","ap","Setelah mendaftar, akses Anda perlu disetujui admin."));
+  if(reg)c.appendChild(el("p","ap","Setelah mendaftar, Anda langsung mendapat percobaan gratis 1 hari. Tidak perlu persetujuan admin."));
   const say=t=>{ms.textContent=t;ms.classList.remove("off")};
   go.onclick=async()=>{go.disabled=true;try{
     if(reg){if(!em.value.trim())return say("Isi email Anda.");if(pw.value.length<8)return say("Kata sandi minimal 8 karakter.");
